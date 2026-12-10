@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { classifyEmailError } from "./email-error.mjs";
 
 const REVIEWER = "elias.asne@neu.edu.ph";
 const REVIEW_URL = "https://neu-bsit-bughauz.github.io/CineIT/admin/requests.html";
@@ -21,9 +22,25 @@ Deno.serve(async (req) => {
     const db = createClient(url, serviceKey, {auth:{persistSession:false,autoRefreshToken:false}});
     const {data:{user},error:authError} = await db.auth.getUser(token);
     if (authError || !user?.email_confirmed_at) return reply({error:"Verified account required"},401);
-    const {data:result,error} = await db.rpc("create_admin_request",{applicant:user.id});
-    const application = Array.isArray(result) ? result[0] : result;
-    if (error || !application) return reply({error:"Could not create request. Check your account status."},400);
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return reply({error:"Invalid request"},400);
+    let application;
+    if (Object.hasOwn(body,"request_id")) {
+      if (typeof body.request_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.request_id)) return reply({error:"Invalid request ID"},400);
+      const viewer = createClient(url,Deno.env.get("SUPABASE_ANON_KEY")!,{
+        auth:{persistSession:false,autoRefreshToken:false},
+        global:{headers:{Authorization:`Bearer ${token}`}}
+      });
+      const {data:reviewer,error:reviewerError} = await viewer.rpc("is_admin_reviewer");
+      if(reviewerError || reviewer !== true) return reply({error:"Reviewer access required"},403);
+      const {data,error} = await db.from("admin_requests").select("*").eq("id",body.request_id).maybeSingle();
+      if(error || !data) return reply({error:"Application not found"},404);
+      application = data;
+    } else {
+      const {data:result,error} = await db.rpc("create_admin_request",{applicant:user.id});
+      application = Array.isArray(result) ? result[0] : result;
+      if (error || !application) return reply({error:"Could not create request. Check your account status."},400);
+    }
     if (application.status !== "pending" || application.notification_status === "sent")
       return reply({status:application.status,notification:application.notification_status});
     const serviceId = Deno.env.get("EMAILJS_SERVICE_ID");
@@ -52,7 +69,14 @@ Deno.serve(async (req) => {
         signal:AbortSignal.timeout(15000)
       });
       delivered = response.ok;
-    } catch { /* The persisted request remains available for review. */ }
+      if (delivered) console.info("admin-request: EmailJS accepted notification", {status:response.status});
+      else {
+        // Never log the raw provider response, recipient, payload, credentials, or tokens.
+        const detail = (await response.text()).slice(0,1024).toLowerCase();
+        const category = classifyEmailError(response.status,detail);
+        console.warn("admin-request: EmailJS rejected notification", {status:response.status,category});
+      }
+    } catch { console.warn("admin-request: EmailJS network or timeout failure"); }
     const {error:saveError} = await db.from("admin_requests")
       .update({notification_status:delivered?"sent":"failed"})
       .eq("id",claimed.id).eq("notification_attempts",attempt).eq("notification_status","sending");
