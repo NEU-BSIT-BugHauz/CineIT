@@ -1,55 +1,16 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CineIT | Admin Access</title>
-  <link rel="stylesheet" href="../index.css">
-  <link rel="stylesheet" href="admin.css">
+  <title>CineIT | Admin Portal</title>
+  <script>
+    const destination = new URL("index.html", location.href);
+    destination.search = location.search;
+    destination.searchParams.set("view", "approvals");
+    destination.hash = location.hash;
+    location.replace(destination.href);
+  </script>
 </head>
-<body>
-<header class="topbar">
-  <a class="logo" href="../index.html"><span>Cine<span>IT</span></span></a>
-  <div class="topbar-right"><a class="admin-home" href="../index.html">HOME</a><button type="button" id="themeToggle" class="theme-toggle">☀️ Light Mode</button></div>
-</header>
-<main class="landing-main admin-main">
-  <section class="access-card admin-records">
-    <div class="card-header"><h2>Admin Access</h2><p id="message" role="status" aria-live="polite">Checking your account…</p></div>
-    <div id="admin-auth" class="admin-auth" hidden>
-      <div class="admin-auth-tabs">
-        <button type="button" class="theme-toggle" id="login-tab" aria-pressed="true">Admin Sign In</button>
-        <button type="button" class="theme-toggle" id="register-tab" aria-pressed="false">Create Admin Account</button>
-      </div>
-      <form id="admin-login" class="admin-auth-form">
-        <div class="field"><label for="admin-email">Email address</label><input id="admin-email" type="email" autocomplete="username" required maxlength="254"></div>
-        <div class="field"><label for="admin-password">Password</label><input id="admin-password" type="password" autocomplete="current-password" required></div>
-        <button type="submit" class="primary">Admin Sign In →</button>
-        <a href="../log-in/reset-password.html" class="admin-muted">Forgot your password?</a>
-      </form>
-      <form id="admin-register" class="admin-auth-form" hidden>
-        <p class="admin-muted">Create a separate admin account with an unused email address. You cannot sign in until the designated reviewer approves your application.</p>
-        <div class="field"><label for="register-name">Full name</label><input id="register-name" autocomplete="name" required minlength="2" maxlength="100"></div>
-        <div class="field"><label for="register-email">Email address</label><input id="register-email" type="email" autocomplete="email" required maxlength="254"></div>
-        <div class="field"><label for="register-password">Password (at least 12 characters)</label><input id="register-password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></div>
-        <button type="submit" class="primary">Submit Admin Application →</button>
-      </form>
-      <p class="admin-muted">Customers should use the <a href="../log-in/log-in.html">customer account page</a>.</p>
-    </div>
-    <button id="portal-signout" type="button" class="theme-toggle" hidden>Sign out to switch accounts</button>
-    <a id="dashboard" class="primary admin-link" href="index.html" hidden>Open admin dashboard →</a>
-  </section>
-  <section id="reviewer" class="access-card admin-records" style="margin-top:20px;" hidden>
-    <div class="card-header"><h2>Admin applications</h2><p>Review new admin applications. Verify each applicant’s identity independently before approving. Only the designated reviewer can approve or reject them.</p></div>
-    <button id="refresh" class="theme-toggle" type="button">Refresh requests</button>
-    <p id="review-status" class="admin-muted" role="status"></p>
-    <div class="table-scroll" tabindex="0" aria-label="Admin applications">
-      <table><thead><tr><th>Applicant email</th><th>Requested</th><th>Status</th><th>Notification</th><th>Action</th></tr></thead><tbody id="requests"></tbody></table>
-    </div>
-    <div class="admin-pagination"><button id="prev" class="theme-toggle" type="button">Previous</button><span id="page" class="admin-muted"></span><button id="next" class="theme-toggle" type="button">Next</button></div>
-  </section>
-</main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="../supabase-config.js"></script>
-<script src="requests.js"></script>
-</body>
+<body><p>Admin access has moved to the <a href="index.html?view=approvals">CineIT Admin Portal</a>.</p></body>
 </html>
