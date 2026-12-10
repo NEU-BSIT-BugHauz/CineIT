@@ -213,6 +213,25 @@
             font-size: 16px;
             font-weight: 800;
         }
+        .cart-prompt {
+            box-sizing: border-box;
+            width: min(26rem, calc(100% - 2rem));
+            margin: auto;
+            padding: clamp(1.25rem, 5vw, 2rem);
+            border: 1px solid var(--line);
+            border-top: 3px solid var(--green);
+            border-radius: 16px;
+            background: var(--panel);
+            color: var(--text);
+            box-shadow: 0 18px 60px #0005;
+        }
+
+        .cart-prompt::backdrop { background: rgb(0 0 0 / 68%); }
+        .cart-prompt h2 { font-size: 1.45rem; line-height: 1.25; }
+        .cart-prompt p { margin: .65rem 0 1.5rem; color: var(--muted); line-height: 1.55; }
+        .cart-prompt form { display: grid; gap: .65rem; }
+        .cart-prompt form > * { margin: 0; min-height: 44px; text-align: center; }
+        .cart-prompt :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
     </style>
 </head>
 
@@ -318,6 +337,15 @@
 
         </section>
     </main>
+
+    <dialog class="cart-prompt" id="cart-sign-in" aria-labelledby="cart-prompt-title" aria-describedby="cart-prompt-description">
+        <h2 id="cart-prompt-title">Save this booking to your cart</h2>
+        <p id="cart-prompt-description">Log in or create an account to keep this booking in your cart and add another screening.</p>
+        <form method="dialog">
+            <a class="primary" href="../log-in/log-in.html" autofocus>Log In / Sign Up</a>
+            <button class="secondary-btn" type="submit">Keep browsing</button>
+        </form>
+    </dialog>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="../supabase-config.js"></script>
@@ -474,6 +502,8 @@
         });
 
         const addCart = document.getElementById("add-cart-btn");
+        const cartPrompt = document.getElementById("cart-sign-in");
+        cartPrompt.addEventListener("close", () => addCart.focus());
         addCart.addEventListener("click", async () => {
             addCart.disabled = true;
             try {
@@ -481,10 +511,8 @@
                 if (!user) {
                     const {selectedSnacks,snacksSubtotal} = updateTotals();
                     sessionStorage.setItem("cineit_booking", JSON.stringify({...booking,snacks:selectedSnacks,snacksSubtotal}));
-                    if (confirm("Sign in or create an account to add this booking to your cart. Continue to Log In / Sign Up?")) {
-                        location.href = "../log-in/log-in.html";
-                    }
                     addCart.disabled = false;
+                    cartPrompt.showModal();
                     return;
                 }
                 const {selectedSnacks,snacksSubtotal} = updateTotals();
