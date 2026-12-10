@@ -481,7 +481,7 @@
                 if (!user) {
                     const {selectedSnacks,snacksSubtotal} = updateTotals();
                     sessionStorage.setItem("cineit_booking", JSON.stringify({...booking,snacks:selectedSnacks,snacksSubtotal}));
-                    if (confirm("Sign in or create an account to add this booking to your cart. Continue to Log In / Sign Up?")) {
+                    if (confirm("Please log in or register (create an account) to add this booking to your cart. Continue to Login / Register?")) {
                         location.href = "../log-in/log-in.html";
                     }
                     addCart.disabled = false;
