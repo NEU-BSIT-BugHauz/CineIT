@@ -2,7 +2,12 @@
 // Never put a Supabase service_role or secret key in frontend code.
 const cineitSupabaseUrl = "https://awutexitntzxeyrxzoim.supabase.co";
 const cineitSupabaseKey = "sb_publishable_N0NW4Kaea2uWRloFuSfhOQ_gMM5fdax";
-window.cineitSupabase = window.supabase.createClient(cineitSupabaseUrl, cineitSupabaseKey);
+window.cineitSupabase = window.supabase.createClient(cineitSupabaseUrl, cineitSupabaseKey,
+  window.cineitPasswordRecovery === true ? {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: true,
+      storageKey: "cineit-password-recovery" }
+  } : undefined
+);
 
 
 
