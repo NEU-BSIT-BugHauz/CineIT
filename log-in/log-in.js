@@ -64,6 +64,29 @@ document.getElementById("signin").addEventListener("submit", async event => {
   }
 });
 
+// Allow existing unconfirmed accounts to retry without registering again.
+document.getElementById("resend-confirmation")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const input = document.getElementById("signin-email");
+  if (!input.value.trim() || !input.checkValidity()) {
+    input.reportValidity();
+    return showAuthMessage("Enter your email address first.");
+  }
+  const email = input.value.trim();
+  setBusy(button, true, "Sending...");
+  try {
+    const { error } = await supabaseClient.auth.resend({
+      type: "signup", email, options: { emailRedirectTo: homeUrl() }
+    });
+    if (error) throw error;
+    showAuthMessage("If your account is awaiting confirmation, check your inbox and spam folder.", "success");
+  } catch (error) {
+    showAuthMessage(error.message || "Unable to resend the confirmation. Try again later.");
+  } finally {
+    setBusy(button, false, "Resend confirmation email");
+  }
+});
+
 document.getElementById("register").addEventListener("submit", async event => {
   event.preventDefault();
   hideAuthMessage();
@@ -99,3 +122,4 @@ document.getElementById("register").addEventListener("submit", async event => {
     setBusy(button, false, "Create Account →");
   }
 });
+
