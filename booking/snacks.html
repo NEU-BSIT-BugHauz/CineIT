@@ -481,7 +481,7 @@
                 const user = await cineitCart.customer();
                 if (!user) throw new Error("Sign in with a customer account first.");
                 const {selectedSnacks,snacksSubtotal} = updateTotals();
-                cineitCart.add(user,{...booking,snacks:selectedSnacks,snacksSubtotal});
+                await cineitCart.add(user,{...booking,snacks:selectedSnacks,snacksSubtotal});
                 sessionStorage.removeItem("cineit_booking");
                 location.href = "cart.html";
             } catch (error) { alert(error.message || "Unable to save booking."); addCart.disabled = false; }
