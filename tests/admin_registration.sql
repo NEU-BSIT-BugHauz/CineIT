@@ -7,7 +7,10 @@ begin
   values(customer,customer::text||'@example.invalid','{}','{"full_name":"Test customer","cineit_admin_application":true}',now());
   if exists(select 1 from public.admin_requests where user_id=customer) or exists(select 1 from auth.users where id=customer and banned_until>now()) then raise exception 'Customer was affected'; end if;
   insert into auth.users(id,email,raw_app_meta_data,raw_user_meta_data,email_confirmed_at)
-  values(applicant,applicant::text||'@example.invalid','{"cineit_admin_application":true}','{"full_name":"Test applicant"}',now());
+  values(applicant,applicant::text||'@example.invalid','{}','{"full_name":"Test applicant"}',null);
+  -- Match Auth's actual admin-create transaction order.
+  update auth.users set raw_app_meta_data='{"cineit_admin_application":true}' where id=applicant;
+  update auth.users set email_confirmed_at=now() where id=applicant;
   select id into req from public.admin_requests where user_id=applicant and status='pending';
   if req is null or not exists(select 1 from auth.users where id=applicant and banned_until>now()) then raise exception 'Admin registration is not locked'; end if;
   if exists(select 1 from public.admin_members where user_id=applicant) then raise exception 'Applicant got admin access'; end if;
