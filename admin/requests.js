@@ -72,6 +72,22 @@ async function loadReviews() {
         };
         action.append(button);
       }
+      if(record.status === "pending" && record.notification_status !== "sent") {
+        const retry = document.createElement("button");
+        retry.type="button";retry.className="theme-toggle";retry.textContent="Retry email";
+        retry.onclick=async()=>{
+          action.querySelectorAll("button").forEach(b=>b.disabled=true);
+          try {
+            const {data,error}=await db.functions.invoke("admin-request",{body:{request_id:record.id}});
+            if(error) throw error;
+            await loadReviews();
+            $("review-status").textContent=data.notification==="sent"?"EmailJS accepted the notification. Check your inbox.":
+              data.notification==="waiting"?"Retry is limited to once every two minutes.":
+              data.notification==="unconfigured"?"Email service is not configured.":"Email delivery failed or retry limit reached. Review the request here.";
+          } catch { $("review-status").textContent="Could not retry notification.";action.querySelectorAll("button").forEach(b=>b.disabled=false); }
+        };
+        action.append(retry);
+      }
       body.append(row);
     }
     $("review-status").textContent = count ? `${count} applications` : "No applications yet.";
