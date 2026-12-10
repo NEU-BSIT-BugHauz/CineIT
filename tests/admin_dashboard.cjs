@@ -28,7 +28,10 @@ async function load(role){
       then(resolve){const list=table==="profiles"?[profile]:[booking];resolve({data:head?null:filtered?[]:list,count:filtered?0:table==="profiles"?1:26});}
     };return q;}
   };
-  vm.runInNewContext(code,{window:{cineitSupabase:client},document,localStorage:{getItem:()=>null,setItem(){}},Option:class{constructor(label,value){this.textContent=label;this.value=value;}},Intl,Date});
+  client.rpc = async name => ({data: name === "account_access_allowed"});
+  const context = vm.createContext({URLSearchParams,location:{search:""},window:{cineitSupabase:client},document,localStorage:{getItem:()=>null,setItem(){}},Option:class{constructor(label,value){this.textContent=label;this.value=value;}},Intl,Date});
+  vm.runInContext(code,context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,"../admin/requests.js"),"utf8"),context);
   await tick();await tick();
   return {elements,document,authCallback,rowsRequested:()=>rowsRequested};
 }
@@ -36,7 +39,7 @@ test("guest and customer cannot access dashboard data",async()=>{
  for(const role of ["guest","customer"]){
   const {elements:e,rowsRequested}=await load(role);
   assert.equal(e.workspace.hidden,true);
-  assert.match(e["gate-message"].textContent,role==="guest"?/Sign in/:/Access denied/);
+  assert.match(e.message.textContent,role==="guest"?/Sign in/:/Customer accounts cannot access/);
   assert.equal(rowsRequested(),0);
  }
 });
@@ -54,7 +57,7 @@ test("admin sees counts, booking rows, pagination, customer search and shared th
  assert.equal(e["record-status"].textContent,"No matching records.");
  e.clear.handlers.click();await tick();
  assert.equal(e["record-body"].children.length,1);
- e.themeToggle.handlers.click();assert.equal(document.documentElement.dataset.theme,"light");
+ e.themeToggle.onclick();assert.equal(document.documentElement.dataset.theme,"light");
  authCallback("SIGNED_OUT");
  assert.equal(e.workspace.hidden,true);
  assert.equal(e["record-body"].children.length,0);
