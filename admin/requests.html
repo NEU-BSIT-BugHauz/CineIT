@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CineIT | Admin Access</title>
+  <link rel="stylesheet" href="../index.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="../index.html"><span>Cine<span>IT</span></span></a>
+  <div class="topbar-right"><a class="admin-home" href="../index.html">HOME</a><button type="button" id="themeToggle" class="theme-toggle">☀️ Light Mode</button></div>
+</header>
+<main class="landing-main admin-main">
+  <section class="access-card admin-records">
+    <div class="card-header"><h2>Admin Access</h2><p id="message" role="status" aria-live="polite">Checking your account…</p></div>
+    <a id="signin" href="../log-in/log-in.html" class="primary admin-link" hidden>Sign in / Create account</a>
+    <div id="applicant" hidden>
+      <p class="admin-note">Your email must be verified. The designated CineIT reviewer must approve your application before you can use the admin dashboard.</p>
+      <button id="apply" class="primary" type="button">Request admin access</button>
+      <p id="request-state" class="admin-muted" role="status" aria-live="polite"></p>
+    </div>
+    <a id="dashboard" class="primary admin-link" href="index.html" hidden>Open admin dashboard →</a>
+  </section>
+  <section id="reviewer" class="access-card admin-records" style="margin-top:20px;" hidden>
+    <div class="card-header"><h2>Admin applications</h2><p>Review requests from verified CineIT accounts. Only the designated reviewer can approve or reject them.</p></div>
+    <button id="refresh" class="theme-toggle" type="button">Refresh requests</button>
+    <p id="review-status" class="admin-muted" role="status"></p>
+    <div class="table-scroll" tabindex="0" aria-label="Admin applications">
+      <table><thead><tr><th>Verified email</th><th>Requested</th><th>Status</th><th>Notification</th><th>Action</th></tr></thead><tbody id="requests"></tbody></table>
+    </div>
+    <div class="admin-pagination"><button id="prev" class="theme-toggle" type="button">Previous</button><span id="page" class="admin-muted"></span><button id="next" class="theme-toggle" type="button">Next</button></div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../supabase-config.js"></script>
+<script src="requests.js"></script>
+</body>
+</html>
