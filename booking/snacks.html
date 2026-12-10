@@ -311,7 +311,7 @@
 
                 <div class="action-row">
                     <button type="button" class="secondary-btn" onclick="window.location.href='booking.html'">← Back to Seats</button>
-                    <button type="button" class="secondary-btn" id="add-cart-btn" hidden style="display:none">Add to Cart</button>
+                    <button type="button" class="secondary-btn" id="add-cart-btn">Add to Cart</button>
                     <button type="button" class="primary" id="proceed-payment-btn">Proceed to Payment →</button>
                 </div>
             </div>
@@ -474,20 +474,24 @@
         });
 
         const addCart = document.getElementById("add-cart-btn");
-        cineitCart.customer().then(user => { if (user) { addCart.hidden = false; addCart.style.display = ""; } }).catch(() => {});
         addCart.addEventListener("click", async () => {
             addCart.disabled = true;
             try {
                 const user = await cineitCart.customer();
-                if (!user) throw new Error("Sign in with a customer account first.");
+                if (!user) {
+                    const {selectedSnacks,snacksSubtotal} = updateTotals();
+                    sessionStorage.setItem("cineit_booking", JSON.stringify({...booking,snacks:selectedSnacks,snacksSubtotal}));
+                    if (confirm("Sign in or create an account to add this booking to your cart. Continue to Log In / Sign Up?")) {
+                        location.href = "../log-in/log-in.html";
+                    }
+                    addCart.disabled = false;
+                    return;
+                }
                 const {selectedSnacks,snacksSubtotal} = updateTotals();
                 await cineitCart.add(user,{...booking,snacks:selectedSnacks,snacksSubtotal});
                 sessionStorage.removeItem("cineit_booking");
                 location.href = "cart.html";
             } catch (error) { alert(error.message || "Unable to save booking."); addCart.disabled = false; }
-        });
-        window.cineitSupabase?.auth.onAuthStateChange((event,session) => {
-            if (!session) { addCart.hidden = true; addCart.style.display = "none"; }
         });
         renderSnacks();
     </script>
