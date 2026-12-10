@@ -26,10 +26,17 @@ function state(row) {
     "Pending review. Email delivery is not confirmed; you may retry.";
   if (row?.status === "approved") show("dashboard");
 }
+async function finishApplication() {
+  show("applicant", false);
+  message("Your admin application is pending review. You have been signed out. You can sign in again only after approval by the designated reviewer. If email delivery failed, the reviewer can retry it.");
+  show("signin");
+  await db.auth.signOut({scope:"local"});
+}
 async function ownRequest() {
   const {data,error} = await db.from("admin_requests").select("status,notification_status").eq("user_id",user.id).maybeSingle();
   if (error) throw error;
   state(data);
+  return data;
 }
 $("apply").onclick = async () => {
   $("apply").disabled = true;
@@ -37,10 +44,17 @@ $("apply").onclick = async () => {
   try {
     const {data,error} = await db.functions.invoke("admin-request",{body:{}});
     if (error) throw error;
+    if (data?.status === "pending") { await finishApplication(); return; }
     await ownRequest();
     if (data.notification === "unconfigured") $("request-state").textContent = "Application saved. The verification email service is not configured yet.";
     if (data.notification === "waiting") $("request-state").textContent = "Application saved. Email delivery is pending; retry in two minutes.";
-  } catch { $("request-state").textContent = "Could not confirm submission. Refresh or retry."; }
+  } catch {
+    try {
+      const row = await ownRequest();
+      if (row?.status === "pending") { await finishApplication(); return; }
+    } catch { /* Status could not be fetched; the server still enforces the lock. */ }
+    $("request-state").textContent = "Could not confirm submission. Refresh or retry.";
+  }
   finally { $("apply").disabled = false; }
 };
 function cell(row,value) { const td = document.createElement("td"); td.textContent = value; row.append(td); return td; }
@@ -104,6 +118,14 @@ async function init() {
     const {data,error} = await db.auth.getUser();
     if (error || !data?.user) {message("Sign in with your CineIT account to continue."); show("signin"); return;}
     user = data.user;
+    const {data:allowed,error:accessError} = await db.rpc("account_access_allowed");
+    if (accessError) throw accessError;
+    if (allowed !== true) {
+      show("signin");
+      message("This account cannot sign in until admin approval. If already approved, sign in again.");
+      await db.auth.signOut({scope:"local"});
+      return;
+    }
     if (!user.email_confirmed_at) { message("Finish creating your account before applying."); return; }
     const {data:reviewer,error:reviewerError} = await db.rpc("is_admin_reviewer");
     if (reviewerError) throw reviewerError;
