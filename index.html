@@ -8,6 +8,13 @@
 
     <title>CineIT | Your Cinema Companion</title>
 
+    <!-- Forward Supabase recovery callbacks before normal authentication initializes. -->
+    <script>
+      const recoveryHash = new URLSearchParams(location.hash.slice(1));
+      if (recoveryHash.get("type") === "recovery") {
+        location.replace(new URL("log-in/reset-password.html" + location.hash, location.href));
+      }
+    </script>
     <!-- Google Font -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,8 +42,8 @@
         <a href="./cinemas/cinemas.html">CINEMAS</a>
         <span class="topbar-dot"></span>
         <a href="#now-showing">FILMS</a>
-        <span class="topbar-dot"></span>
-        <a href="./log-in/log-in.html">LOG IN / SIGN UP</a>
+        <span class="topbar-dot" id="loginNavSeparator"></span>
+        <a id="loginNavLink" href="./log-in/log-in.html">LOG IN / SIGN UP</a>
 
             <button type="button" id="themeToggle" class="theme-toggle">
                 ☀️ Light Mode
@@ -159,7 +166,6 @@
                 <div id="signed-in-panel" hidden>
                     <p id="welcome-user" style="margin-bottom:18px;color:var(--green);font-weight:700;"></p>
                     <a id="adminDashboardLink" href="admin/index.html" class="primary" style="text-align:center;text-decoration:none;" hidden>Admin Dashboard →</a>
-                    <a href="admin/requests.html" class="theme-toggle" style="display:block;text-align:center;text-decoration:none;margin:12px 0;">Request / Review Admin Access →</a>
                     <button type="button" id="logoutButton" class="primary" style="width:100%;">Sign Out</button>
                 </div>
 

@@ -32,3 +32,11 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   .topbar-right .admin-home { display: inline; }
   .topbar-right { gap: 8px; }
 }
+
+/* Dedicated admin authentication uses the existing CineIT account form styling. */
+.admin-auth { max-width: 520px; margin: 18px auto 0; }
+.admin-auth-tabs { display:flex; gap:8px; margin-bottom:18px; flex-wrap:wrap; }
+.admin-auth-tabs button { flex:1; }
+.admin-auth-tabs button[aria-pressed="true"] { color:var(--green); border-color:var(--green); }
+.admin-auth-form { display:flex; flex-direction:column; gap:14px; margin-bottom:18px; }
+.admin-auth a { color:var(--green); }

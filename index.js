@@ -52,8 +52,13 @@ const accountTitle = document.getElementById("account-title");
 const accountDescription = document.getElementById("account-description");
 const homeAuthMessage = document.getElementById("home-auth-message");
 let accountRevision = 0;
+let accessRevision = 0;
 function updateAccountUI(session) {
   const revision = ++accountRevision;
+  for (const id of ["loginNavLink", "loginNavSeparator"]) {
+    const element = document.getElementById(id);
+    if (element) element.style.display = session?.user ? "none" : "";
+  }
   const adminLink = document.getElementById("adminDashboardLink");
   if (adminLink) { adminLink.hidden = true; adminLink.style.display = "none"; }
   if (!signedOutPanel || !signedInPanel) return;
@@ -95,12 +100,33 @@ function updateAccountUI(session) {
     if (accountDescription) accountDescription.textContent = "Sign in or create an account to manage your CineIT experience.";
   }
 }
+function checkAccountUI(session) {
+  const revision = ++accessRevision;
+  if (!session?.user) { updateAccountUI(null); return; }
+  // Never display a signed-in state before the server verifies the session.
+  updateAccountUI(null);
+  setTimeout(async () => {
+    try {
+      const {data,error} = await supabaseClient.rpc("account_access_allowed");
+      if (revision !== accessRevision) return;
+      if (error) throw error;
+      if (data !== true) {
+        if (homeAuthMessage) homeAuthMessage.textContent = "Admin account access is blocked until approval. If approved, please sign in again.";
+        await supabaseClient.auth.signOut({scope:"local"});
+        return;
+      }
+      updateAccountUI(session);
+    } catch {
+      if (revision === accessRevision && homeAuthMessage) homeAuthMessage.textContent = "Unable to verify account access. Please sign in again.";
+    }
+  },0);
+}
 if (supabaseClient) {
   supabaseClient.auth.getSession().then(({ data, error }) => {
     if (error && homeAuthMessage) homeAuthMessage.textContent = error.message;
-    updateAccountUI(data?.session);
+    checkAccountUI(data?.session);
   });
-  supabaseClient.auth.onAuthStateChange((_event, session) => updateAccountUI(session));
+  supabaseClient.auth.onAuthStateChange((_event, session) => checkAccountUI(session));
   document.getElementById("logoutButton")?.addEventListener("click", async () => {
     if (homeAuthMessage) homeAuthMessage.textContent = "Signing out...";
     const { error } = await supabaseClient.auth.signOut();

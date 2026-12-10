@@ -36,10 +36,24 @@ function setBusy(button, busy, label) {
 }
 function homeUrl() { return new URL("../index.html", window.location.href).href; }
 
-// If an existing session is present, send the user back to the homepage.
+const pendingMessage = "Admin access is awaiting approval or was rejected. You cannot sign in until the designated reviewer approves your account.";
+async function checkAccountAccess() {
+  const { data, error } = await supabaseClient.rpc("account_access_allowed");
+  if (error) throw error;
+  if (data !== true) {
+    await supabaseClient.auth.signOut({ scope: "local" });
+    throw new Error(pendingMessage);
+  }
+}
+
+// Do not redirect an old applicant session before checking its approval status.
 if (supabaseClient) {
-  supabaseClient.auth.getSession().then(({ data }) => {
-    if (data?.session) window.location.replace(homeUrl());
+  supabaseClient.auth.getSession().then(async ({ data }) => {
+    if (!data?.session) return;
+    try {
+      await checkAccountAccess();
+      window.location.replace(homeUrl());
+    } catch (error) { showAuthMessage(error.message || pendingMessage); }
   });
 } else {
   showAuthMessage("Supabase could not be initialized. Check the configuration script.");
@@ -55,10 +69,13 @@ document.getElementById("signin").addEventListener("submit", async event => {
   try {
     const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
     if (error) throw error;
+    await checkAccountAccess();
     showAuthMessage("Welcome back to CineIT! Redirecting...", "success");
     window.location.assign(homeUrl());
   } catch (error) {
-    showAuthMessage(error.message || "Unable to sign in. Please try again.");
+    showAuthMessage(error.code === "user_banned" || /user is banned/i.test(error.message || "")
+      ? "This account is blocked. If you requested admin access, wait for reviewer approval."
+      : error.message || "Unable to sign in. Please try again.");
   } finally {
     setBusy(button, false, "Sign In →");
   }
