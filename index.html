@@ -170,9 +170,16 @@
                     <form id="customerProfileForm" hidden style="margin-bottom:18px">
 <label for="profileName">Full name</label>
 <input id="profileName" autocomplete="name" required minlength="2" maxlength="100" style="display:block;width:100%;margin:8px 0;padding:10px;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:6px">
-<p id="profileEmail" style="margin:8px 0;overflow-wrap:anywhere"></p>
+<label for="profileEmail">Email address</label><input id="profileEmail" type="email" autocomplete="email" required style="display:block;width:100%;margin:8px 0;padding:10px;color:inherit;background:var(--bg);border:1px solid var(--line)">
 <button class="primary" type="submit">Save profile</button>
 <p id="profileStatus" role="status"></p>
+</form>
+<form id="customerPasswordForm" hidden style="margin-bottom:18px">
+<h3>Change Password</h3>
+<label for="currentPassword">Current password</label><input id="currentPassword" type="password" autocomplete="current-password" required>
+<label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+<label for="confirmPassword">Confirm new password</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+<button class="primary" type="submit">Change password</button><p id="passwordStatus" role="status"></p>
 </form>
 <button type="button" id="editProfileButton" class="primary" hidden style="display:none;width:100%;margin-bottom:10px">Edit Profile</button>
 <button type="button" id="logoutButton" class="primary" style="width:100%;">Sign Out</button>
