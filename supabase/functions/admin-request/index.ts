@@ -1,0 +1,61 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const REVIEWER = "elias.asne@neu.edu.ph";
+const REVIEW_URL = "https://neu-bsit-bughauz.github.io/CineIT/admin/requests.html";
+const cors = {
+  "Access-Control-Allow-Origin": "https://neu-bsit-bughauz.github.io",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+function reply(data: object, status = 200) {
+  return new Response(JSON.stringify(data), {status, headers: {...cors, "Content-Type":"application/json"}});
+}
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, {headers:cors});
+  if (req.method !== "POST") return reply({error:"Method not allowed"},405);
+  const token = req.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
+  if (!token) return reply({error:"Sign in first"},401);
+  try {
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const db = createClient(url, serviceKey, {auth:{persistSession:false,autoRefreshToken:false}});
+    const {data:{user},error:authError} = await db.auth.getUser(token);
+    if (authError || !user?.email_confirmed_at) return reply({error:"Verified account required"},401);
+    const {data:result,error} = await db.rpc("create_admin_request",{applicant:user.id});
+    const application = Array.isArray(result) ? result[0] : result;
+    if (error || !application) return reply({error:"Could not create request. Check your account status."},400);
+    if (application.status !== "pending" || application.notification_status === "sent")
+      return reply({status:application.status,notification:application.notification_status});
+    const serviceId = Deno.env.get("EMAILJS_SERVICE_ID");
+    const templateId = Deno.env.get("EMAILJS_ADMIN_TEMPLATE_ID");
+    const publicKey = Deno.env.get("EMAILJS_PUBLIC_KEY");
+    const privateKey = Deno.env.get("EMAILJS_PRIVATE_KEY");
+    if (!serviceId || !templateId || !publicKey || !privateKey)
+      return reply({status:"pending",notification:"unconfigured"});
+    // Claim a notification attempt atomically. Retry after two minutes, up to three attempts.
+    const stale = new Date(Date.now()-120000).toISOString();
+    const attempt = application.notification_attempts + 1;
+    if (attempt > 3) return reply({status:"pending",notification:"failed"});
+    const {data:claimed,error:claimError} = await db.from("admin_requests")
+      .update({notification_status:"sending",notification_attempts:attempt,notification_attempted_at:new Date().toISOString()})
+      .eq("id",application.id).eq("status","pending")
+      .eq("notification_attempts",application.notification_attempts)
+      .or(`notification_status.eq.pending,and(notification_status.in.(failed,sending),notification_attempted_at.lt.${stale})`)
+      .select("id,email").maybeSingle();
+    if (claimError || !claimed) return reply({status:"pending",notification:"waiting"});
+    let delivered = false;
+    try {
+      const response = await fetch("https://api.emailjs.com/api/v1.0/email/send",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({service_id:serviceId,template_id:templateId,user_id:publicKey,accessToken:privateKey,
+          template_params:{to_email:REVIEWER,applicant_email:claimed.email,request_id:claimed.id,review_url:REVIEW_URL}}),
+        signal:AbortSignal.timeout(15000)
+      });
+      delivered = response.ok;
+    } catch { /* The persisted request remains available for review. */ }
+    const {error:saveError} = await db.from("admin_requests")
+      .update({notification_status:delivered?"sent":"failed"})
+      .eq("id",claimed.id).eq("notification_attempts",attempt).eq("notification_status","sending");
+    return reply({status:"pending",notification:saveError?"waiting":delivered?"sent":"failed"});
+  } catch { return reply({error:"Request service unavailable. Try again later."},500); }
+});
