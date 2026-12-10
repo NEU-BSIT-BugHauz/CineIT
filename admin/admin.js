@@ -1,17 +1,7 @@
+(() => {
 "use strict";
 const client = window.cineitSupabase;
 const $ = id => document.getElementById(id);
-let theme = localStorage.getItem("cineit-theme") || "dark";
-function applyTheme() {
-  document.documentElement.dataset.theme = theme;
-  $("themeToggle").textContent = theme === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode";
-}
-applyTheme();
-$("themeToggle").addEventListener("click", () => {
-  theme = theme === "dark" ? "light" : "dark";
-  localStorage.setItem("cineit-theme", theme);
-  applyTheme();
-});
 const PAGE_SIZE = 25;
 let tab = "bookings", page = 0, generation = 0, authorized = false;
 let search = "", field = "movie_title";
@@ -22,23 +12,14 @@ const settings = {
 const money = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
 const timestamp = new Intl.DateTimeFormat("en-PH", { dateStyle:"medium", timeStyle:"short", timeZone:"Asia/Manila" });
 function dateLabel(value) { return value ? timestamp.format(new Date(value)) : "—"; }
-function gate(message, login = false) {
+function hide() {
   authorized = false;
   generation++;
-  $("workspace").hidden = true;
   $("record-body").replaceChildren();
-  $("gate").hidden = false;
-  $("gate-message").textContent = message;
-  $("gate-login").hidden = !login;
-}
-async function verifyAdmin() {
-  if (!client) { gate("Authentication could not load. Please try again."); return null; }
-  const { data, error } = await client.auth.getUser();
-  if (error || !data?.user) { gate("Sign in with an approved CineIT admin account.", true); return null; }
-  const membership = await client.from("admin_members").select("user_id").eq("user_id", data.user.id).maybeSingle();
-  if (membership.error) { gate("Unable to verify admin access. Please refresh."); return null; }
-  if (!membership.data) { gate("Access denied. This account is not a CineIT administrator."); return null; }
-  return data.user;
+  $("record-head").replaceChildren();
+  ["accounts","bookings","today"].forEach(id => $(id).textContent = "—");
+  $("record-status").textContent = "";
+  $("page-label").textContent = "";
 }
 function manilaStart() {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit" }).formatToParts(new Date());
@@ -101,17 +82,15 @@ async function loadRows() {
   $("prev").disabled = page === 0;
   $("next").disabled = (page+1)*PAGE_SIZE >= count;
 }
+async function show() {
+  hide();
+  authorized = true;
+  resetFields();
+  await Promise.all([loadCounts(),loadRows()]);
+}
 async function refresh() {
-  gate("Checking your access…");
-  const check = generation;
-  try {
-    const user = await verifyAdmin();
-    if (!user || generation !== check) return;
-    authorized = true;
-    $("admin-user").textContent = "Signed in as "+user.email;
-    $("gate").hidden = true; $("workspace").hidden = false;
-    await Promise.all([loadCounts(),loadRows()]);
-  } catch (_) { gate("Unable to load admin data. Please refresh."); }
+  if (!authorized) return;
+  await Promise.all([loadCounts(),loadRows()]);
 }
 function selectTab(next) { tab = next; resetFields(); loadRows(); }
 $("tab-bookings").addEventListener("click",()=>selectTab("bookings"));
@@ -120,8 +99,6 @@ $("search-form").addEventListener("submit",e=>{e.preventDefault(); search=$("sea
 $("clear").addEventListener("click",()=>{resetFields();loadRows();});
 $("prev").addEventListener("click",()=>{if(page>0){page--;loadRows();}});
 $("next").addEventListener("click",()=>{page++;loadRows();});
-$("refresh").addEventListener("click",refresh);
-$("logout").addEventListener("click",async()=>{gate("Signing out…");const {error}=await client.auth.signOut();if(error){gate("Unable to sign out. Refresh and try again.");return;} window.location.assign("../index.html");});
-if (client) client.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")gate("You have signed out.",true);});
+window.cineitAdminRecords = { show, hide, refresh };
 resetFields();
-refresh();
+})();
