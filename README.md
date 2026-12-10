@@ -122,3 +122,39 @@ real cinema seats. Tickets are for demonstration only.
 
 Before public deployment, configure EmailJS allowed origins
 and stronger anti-spam protection.
+
+
+## CineIT Admin Dashboard
+
+Open `admin/index.html` using the same static hosting or Live Server as the rest of CineIT.
+An authenticated, approved administrator sees **Admin Dashboard** on the home account card.
+The dashboard uses the existing CineIT stylesheet and supports both themes.
+
+- Exact profile and saved demo-booking counts, including today's bookings (Philippine time).
+- Paginated, searchable booking and customer records.
+- Supabase Row Level Security enforces administrator access independently of the UI.
+- This initial dashboard is read-only. It does not manage movies, payments, accounts or real seat reservations.
+
+### Database setup
+
+Apply `supabase/migrations/20261210000000_admin_dashboard.sql` to the CineIT Supabase database before publishing.
+In the SQL editor, an authorized database administrator can grant access to an existing account
+by replacing the placeholder with the intended **confirmed account email**:
+
+```sql
+insert into public.admin_members (user_id)
+select id from auth.users
+where lower(email) = lower('approved-admin@example.com')
+  and email_confirmed_at is not null
+on conflict do nothing;
+```
+
+No account can grant itself admin access. Admin membership is checked against the database;
+removing a membership revokes access to other users' records without waiting for JWT renewal.
+Never place service-role credentials in the browser.
+
+Signed-in demo checkout now saves booking details (but not payment credentials or extra
+customer contact information) to `demo_bookings`; the database validates selections and computes
+the demo total using the PHP catalog prices. Guest checkout stays browser-only, as does earlier
+ticket history. The existing empty-format `booking` table is preserved. Real payment processing,
+capacity locking and permanently reserved cinema seats are not implemented.
