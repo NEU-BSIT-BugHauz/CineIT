@@ -8,6 +8,13 @@
 
     <title>CineIT | Your Cinema Companion</title>
 
+    <!-- Forward Supabase recovery callbacks before normal authentication initializes. -->
+    <script>
+      const recoveryHash = new URLSearchParams(location.hash.slice(1));
+      if (recoveryHash.get("type") === "recovery") {
+        location.replace(new URL("log-in/reset-password.html" + location.hash, location.href));
+      }
+    </script>
     <!-- Google Font -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
