@@ -440,7 +440,9 @@
             try {
                 const user = await cineitCart.customer();
                 if (!user || current !== revision) return;
-                link.textContent = "MY CART (" + cineitCart.read(user).length + ")";
+                const items = await cineitCart.read(user);
+                if (current !== revision) return;
+                link.textContent = "MY CART (" + items.length + ")";
                 link.hidden = false; link.style.display = "";
             } catch (_) {}
         }
