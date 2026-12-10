@@ -51,12 +51,27 @@ const welcomeUser = document.getElementById("welcome-user");
 const accountTitle = document.getElementById("account-title");
 const accountDescription = document.getElementById("account-description");
 const homeAuthMessage = document.getElementById("home-auth-message");
-async function updateAccountUI(session) {
+let accountRevision = 0;
+function updateAccountUI(session) {
+  const revision = ++accountRevision;
+  const adminLink = document.getElementById("adminDashboardLink");
+  if (adminLink) { adminLink.hidden = true; adminLink.style.display = "none"; }
   if (!signedOutPanel || !signedInPanel) return;
   const user = session?.user;
   signedOutPanel.hidden = Boolean(user);
   signedInPanel.hidden = !user;
   if (user) {
+    // Defer database requests outside Supabase's auth-state callback.
+    if (adminLink && supabaseClient) setTimeout(async () => {
+      try {
+        const { data, error } = await supabaseClient.from("admin_members")
+          .select("user_id").eq("user_id", user.id).maybeSingle();
+        if (revision === accountRevision && !error && data) {
+          adminLink.hidden = false;
+          adminLink.style.display = "block";
+        }
+      } catch (_) { /* A failed access check must not reveal the link. */ }
+    }, 0);
     const name = user.user_metadata?.full_name || user.email || "CineIT member";
     if (welcomeUser) welcomeUser.textContent = `Welcome, ${name}!`;
     if (accountTitle) accountTitle.textContent = "You're signed in";

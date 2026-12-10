@@ -288,6 +288,7 @@
                         </div>
                     </div>
 
+                    <p style="font-size:12px;color:var(--muted);margin:12px 0;">Signed-in demo bookings are saved to CineIT for admin review. Guest demo tickets stay on this device. No payment is processed.</p>
                     <div id="payment-error" class="form-error" role="alert"></div>
 
                     <div class="action-row">
@@ -388,7 +389,7 @@
             });
         });
 
-        document.getElementById("payment-form").addEventListener("submit", (e) => {
+        document.getElementById("payment-form").addEventListener("submit", async (e) => {
             e.preventDefault();
 
             const errorBox = document.getElementById("payment-error");
@@ -414,19 +415,47 @@
             submitBtn.disabled = true;
             submitBtn.textContent = "Generating Demo Ticket...";
 
-            const randomCode = "CINE-" + Math.random().toString(36).substring(2, 8).toUpperCase();
+            let randomCode, confirmedTotal = grandTotal, stored = false;
+            try {
+                const client = window.cineitSupabase;
+                if (!client) throw new Error("CineIT authentication could not load. Refresh and try again.");
+                const { data, error } = await client.auth.getSession();
+                if (error) throw error;
+                const id = crypto.randomUUID();
+                randomCode = "CINE-" + id.toUpperCase();
+                if (data?.session) {
+                    const record = {
+                        id, movie_title: booking.movieTitle, cinema: booking.cinema,
+                        format: booking.format, screening_date: booking.date, showtime: booking.time,
+                        seats: booking.seats, snacks: (booking.snacks || []).map(({id, qty}) => ({id, qty})),
+                        payment_method: selectedMethod
+                    };
+                    const saved = await client.from("demo_bookings").insert(record).select("id,total_amount").single();
+                    if (saved.error) throw saved.error;
+                    confirmedTotal = saved.data.total_amount;
+                    stored = true;
+                }
+            } catch (error) {
+                errorBox.textContent = "Unable to save your demo booking. Check your connection and booking details, then try again.";
+                errorBox.classList.add("show");
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Generate Demo Ticket";
+                return;
+            }
 
             const finalizedTicket = {
                 ...booking,
                 bookingId: randomCode,
+                bookingRef: randomCode,
+                recordedInDatabase: stored,
                 referenceNumber: randomCode,
                 ticketCode: randomCode,
                 customerName: custName,
                 customerEmail: custEmail,
                 paymentMethod: selectedMethod,
                 bookingFee: bookingFee,
-                totalAmount: grandTotal,
-                grandTotal: grandTotal,
+                totalAmount: confirmedTotal,
+                grandTotal: confirmedTotal,
                 status: "CONFIRMED (DEMO)",
                 issuedAt: new Date().toISOString(),
                 demo: true,

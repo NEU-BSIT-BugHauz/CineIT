@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050705">
+  <title>CineIT | Admin Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../index.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="../index.html"><span class="logo-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Cine<span>IT</span></span></a>
+    <div class="topbar-right">
+      <a class="admin-home" href="../index.html">HOME</a>
+      <span class="topbar-dot"></span>
+      <span>ADMIN</span>
+      <button type="button" id="themeToggle" class="theme-toggle">☀️ Light Mode</button>
+    </div>
+  </header>
+  <main class="landing-main admin-main">
+    <section class="access-card" id="gate">
+      <div class="card-header"><h2>Admin Dashboard</h2><p id="gate-message" role="status">Checking your access…</p></div>
+      <a id="gate-login" class="primary admin-link" href="../log-in/log-in.html" hidden>Sign in</a>
+      <a class="theme-toggle admin-link" href="../index.html">Return home</a>
+    </section>
+    <div id="workspace" hidden>
+      <div class="admin-heading">
+        <div><p class="eyebrow">CINEIT ADMINISTRATION</p><h1>Admin Dashboard</h1><p class="admin-muted" id="admin-user"></p></div>
+        <div class="admin-actions"><button type="button" id="refresh" class="theme-toggle">Refresh data</button><button type="button" id="logout" class="theme-toggle">Sign out</button></div>
+      </div>
+      <div class="admin-stats">
+        <article class="access-card stat"><p>Registered accounts</p><strong id="accounts">—</strong><span>Customer profiles</span></article>
+        <article class="access-card stat"><p>Demo bookings</p><strong id="bookings">—</strong><span>Saved by signed-in users</span></article>
+        <article class="access-card stat"><p>Bookings today</p><strong id="today">—</strong><span>Philippine time</span></article>
+      </div>
+      <p class="admin-note">Demo tickets only. No actual payments or real seat reservations are processed. Guest tickets and earlier browser-only tickets are not included.</p>
+      <section class="access-card admin-records">
+        <div class="card-header"><h2>Records</h2><p>Search and review signed-in bookings and customer accounts.</p></div>
+        <div class="tabs" role="group" aria-label="Record type">
+          <button type="button" class="tab-btn active" id="tab-bookings" aria-pressed="true">Bookings</button>
+          <button type="button" class="tab-btn" id="tab-customers" aria-pressed="false">Customers</button>
+        </div>
+        <form id="search-form" class="admin-filters">
+          <div class="field"><label for="search-field">Search by</label><select id="search-field"></select></div>
+          <div class="field search-box"><label for="search">Search records</label><input id="search" type="search" maxlength="100" placeholder="Enter a search term"></div>
+          <button type="submit" class="primary">Search</button>
+          <button type="button" id="clear" class="theme-toggle">Clear</button>
+        </form>
+        <p id="record-status" role="status" aria-live="polite" class="admin-muted"></p>
+        <div class="table-scroll" tabindex="0" aria-label="Records table">
+          <table><thead id="record-head"></thead><tbody id="record-body"></tbody></table>
+        </div>
+        <div class="admin-pagination"><button id="prev" type="button" class="theme-toggle" disabled>Previous</button><span id="page-label" class="admin-muted"></span><button id="next" type="button" class="theme-toggle" disabled>Next</button></div>
+      </section>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../supabase-config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

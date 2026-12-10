@@ -272,7 +272,7 @@
                 <div class="check-circle">&#10003;</div>
                 <div>
                     <h3>Demo Ticket Generated for <span id="sent-email-addr" style="color: var(--green);">your email</span></h3>
-                    <p id="ticket-delivery-notice">PHP demo checkout validated. Choose to print or email your ticket. No actual payment or reservation was completed.</p>
+                    <p id="ticket-delivery-notice">Choose to print or email your demo ticket. No actual payment or reservation was completed.</p>
                 </div>
             </div>
             <div class="banner-actions">
@@ -284,7 +284,7 @@
         <!-- Expandable Email Copy Preview -->
         <div class="email-preview-card" id="email-preview-card">
             <div class="email-header-meta">
-                <div><strong>Source:</strong> CineIT PHP Demo Checkout</div>
+                <div><strong>Source:</strong> CineIT Demo Checkout</div>
                 <div><strong>To:</strong> <span id="preview-to"></span></div>
                 <div><strong>Subject:</strong> CineIT Demo Booking Summary - <span id="preview-subj"></span></div>
             </div>
@@ -380,7 +380,7 @@
             });
         }
 
-        // Display the PHP demo checkout response.
+        // Display the demo checkout response.
         let ticket;
         try {
             ticket = JSON.parse(sessionStorage.getItem("cineit_ticket") || "null");
