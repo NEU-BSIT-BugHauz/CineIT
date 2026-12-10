@@ -64,7 +64,7 @@ async function loadReviews() {
         button.type = "button"; button.className = "theme-toggle";
         button.textContent = decision === "approved" ? "Approve" : "Reject";
         button.onclick = async () => {
-          if (!confirm(`${button.textContent} admin access for ${record.email}?`)) return;
+          if (!confirm(`${button.textContent} admin access for ${record.email}? Confirm the applicant’s identity independently before approving.`)) return;
           action.querySelectorAll("button").forEach(b => b.disabled = true);
           const {error} = await db.rpc("review_admin_request",{request_id:record.id,decision});
           if(error) { $("review-status").textContent = error.message; action.querySelectorAll("button").forEach(b=>b.disabled=false); }
@@ -86,14 +86,12 @@ $("next").onclick = () => {page++; loadReviews();};
 async function init() {
   try {
     const {data,error} = await db.auth.getUser();
-    if (error || !data?.user) {message("Sign in with a verified CineIT account to continue."); show("signin"); return;}
+    if (error || !data?.user) {message("Sign in with your CineIT account to continue."); show("signin"); return;}
     user = data.user;
-    if (!user.email_confirmed_at) { message("Confirm your account email before applying."); return; }
+    if (!user.email_confirmed_at) { message("Finish creating your account before applying."); return; }
     const {data:reviewer,error:reviewerError} = await db.rpc("is_admin_reviewer");
     if (reviewerError) throw reviewerError;
     if (reviewer) {
-      const {error:claimError} = await db.rpc("claim_admin_reviewer");
-      if(claimError) throw claimError;
       message("Designated reviewer • " + user.email);
       show("dashboard"); show("reviewer"); await loadReviews(); return;
     }

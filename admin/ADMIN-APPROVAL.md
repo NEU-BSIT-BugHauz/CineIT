@@ -1,8 +1,8 @@
 # Admin access approval
-1. Register a regular CineIT account, confirm its email, and sign in.
+1. Register a regular CineIT account and sign in. Customer email confirmation is optional when disabled in Supabase Auth.
 2. Choose **Request / Review Admin Access**, then **Request admin access**.
 3. Supabase creates one pending application per account. The Edge Function sends a notification to the designated reviewer, elias.asne@neu.edu.ph.
-4. The reviewer must first register and confirm that exact school email. Sign in and open the same page to claim the reviewer membership and review applications. The link in the notification does not grant access. Approval grants dashboard membership; rejection does not.
+4. The reviewer is the explicitly assigned Auth user ID of the existing school account. Sign in with that account and open the review page. Never automatically assign reviewers by email alone. When customer email confirmation is disabled, the reviewer must independently verify the applicant’s identity before approval. The link in the notification does not grant access. Approval grants dashboard membership; rejection does not.
 5. Existing admin accounts are unchanged. No employee number is needed.
 
 ## Configure EmailJS (one-time)
