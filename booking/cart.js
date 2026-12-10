@@ -6,8 +6,6 @@
     if (error || !data?.user || data.user.is_anonymous) return null;
     const access = await client.rpc("account_access_allowed");
     if (access.error || access.data !== true) return null;
-    const admin = await client.from("admin_members").select("user_id").eq("user_id",data.user.id).maybeSingle();
-    if (admin.error || admin.data) return null;
     return data.user;
   }
   async function read(user) {
