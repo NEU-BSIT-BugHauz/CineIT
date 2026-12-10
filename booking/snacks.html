@@ -311,6 +311,7 @@
 
                 <div class="action-row">
                     <button type="button" class="secondary-btn" onclick="window.location.href='booking.html'">← Back to Seats</button>
+                    <button type="button" class="secondary-btn" id="add-cart-btn" hidden style="display:none">Add to Cart</button>
                     <button type="button" class="primary" id="proceed-payment-btn">Proceed to Payment →</button>
                 </div>
             </div>
@@ -320,6 +321,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="../supabase-config.js"></script>
+    <script src="cart.js"></script>
     <script>
         const themeToggle = document.getElementById("themeToggle");
         let currentTheme = localStorage.getItem("cineit-theme") || "dark";
@@ -471,6 +473,22 @@
             window.location.href = "payment.html";
         });
 
+        const addCart = document.getElementById("add-cart-btn");
+        cineitCart.customer().then(user => { if (user) { addCart.hidden = false; addCart.style.display = ""; } }).catch(() => {});
+        addCart.addEventListener("click", async () => {
+            addCart.disabled = true;
+            try {
+                const user = await cineitCart.customer();
+                if (!user) throw new Error("Sign in with a customer account first.");
+                const {selectedSnacks,snacksSubtotal} = updateTotals();
+                cineitCart.add(user,{...booking,snacks:selectedSnacks,snacksSubtotal});
+                sessionStorage.removeItem("cineit_booking");
+                location.href = "cart.html";
+            } catch (error) { alert(error.message || "Unable to save booking."); addCart.disabled = false; }
+        });
+        window.cineitSupabase?.auth.onAuthStateChange((event,session) => {
+            if (!session) { addCart.hidden = true; addCart.style.display = "none"; }
+        });
         renderSnacks();
     </script>
 </body>
