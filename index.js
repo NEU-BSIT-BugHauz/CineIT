@@ -91,7 +91,7 @@ function updateAccountUI(session) {
       try {
         const { data, error } = await supabaseClient.from("admin_members")
           .select("user_id").eq("user_id", user.id).maybeSingle();
-        if (revision === accountRevision && !error && !data && !user.is_anonymous && edit) { edit.hidden=false;edit.style.display="block"; }
+        if (revision === accountRevision && !error && !user.is_anonymous && edit) { edit.hidden=false;edit.style.display="block"; }
         if (revision === accountRevision && !error && data) {
           adminLink.hidden = false;
           adminLink.style.display = "block";
@@ -145,19 +145,19 @@ if (supabaseClient) {
 const profileForm=document.getElementById("customerProfileForm");
 const profileStatus=document.getElementById("profileStatus");
 let profileOwner=null;
-async function verifiedCustomer(){
+async function verifiedProfileUser(){
  const {data,error}=await supabaseClient.auth.getUser();
- if(error||!data?.user||data.user.is_anonymous)throw Error("Customer sign-in required.");
+ if(error||!data?.user||data.user.is_anonymous)throw Error("Sign-in required.");
  const user=data.user;
  const gate=await supabaseClient.rpc("account_access_allowed");
  const admin=await supabaseClient.from("admin_members").select("user_id").eq("user_id",user.id).maybeSingle();
- if(gate.error||gate.data!==true||admin.error||admin.data)throw Error("Customer access required.");
+ if(gate.error||gate.data!==true||admin.error)throw Error("Approved account access required.");
  return user;
 }
 document.getElementById("editProfileButton")?.addEventListener("click",async()=>{
  try{
  const revision=accountRevision;
- const user=await verifiedCustomer();
+ const user=await verifiedProfileUser();
  const {data,error}=await supabaseClient.from("profiles").select("full_name").eq("id",user.id).single();
  if(error)throw error;
  if(revision!==accountRevision)return;
@@ -167,14 +167,14 @@ document.getElementById("editProfileButton")?.addEventListener("click",async()=>
  document.getElementById("customerPasswordForm").hidden=false;
  profileStatus.textContent="";
  profileForm.hidden=false;
- }catch{if(homeAuthMessage)homeAuthMessage.textContent="Unable to open customer profile.";}
+ }catch{if(homeAuthMessage)homeAuthMessage.textContent="Unable to open profile.";}
 });
 profileForm?.addEventListener("submit",async e=>{
  e.preventDefault();
  const button=profileForm.querySelector("button");
  button.disabled=true;
  try{
- const user=await verifiedCustomer();
+ const user=await verifiedProfileUser();
  if(user.id!==profileOwner)throw Error("Account changed.");
  const name=document.getElementById("profileName").value.trim();
  if(name.length<2||name.length>100)throw Error("Invalid name.");
@@ -196,10 +196,10 @@ document.getElementById("customerPasswordForm")?.addEventListener("submit",async
  if(next!==confirm||next.length<8||next===current){status.textContent="Use a different password of at least 8 characters and confirm it.";return;}
  button.disabled=true;
  try{
- const user=await verifiedCustomer();if(user.id!==profileOwner)throw Error("Account changed.");
+ const user=await verifiedProfileUser();if(user.id!==profileOwner)throw Error("Account changed.");
  const result=await supabaseClient.auth.signInWithPassword({email:user.email,password:current});
  if(result.error||result.data.user?.id!==user.id){status.textContent="Current password is incorrect or verification failed.";return;}
- const checked=await verifiedCustomer();if(checked.id!==user.id)throw Error("Account changed.");
+ const checked=await verifiedProfileUser();if(checked.id!==user.id)throw Error("Account changed.");
  const changed=await supabaseClient.auth.updateUser({password:next,current_password:current});
  if(changed.error)throw changed.error;
  homeAuthMessage.textContent="Password changed successfully.";
