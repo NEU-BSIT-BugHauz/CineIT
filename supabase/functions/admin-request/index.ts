@@ -15,17 +15,40 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, {headers:cors});
   if (req.method !== "POST") return reply({error:"Method not allowed"},405);
   const token = req.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
-  if (!token) return reply({error:"Sign in first"},401);
   try {
     const url = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const db = createClient(url, serviceKey, {auth:{persistSession:false,autoRefreshToken:false}});
-    const {data:{user},error:authError} = await db.auth.getUser(token);
-    if (authError || !user?.email_confirmed_at) return reply({error:"Verified account required"},401);
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object" || Array.isArray(body)) return reply({error:"Invalid request"},400);
     let application;
-    if (Object.hasOwn(body,"request_id")) {
+    if (body.action === "register") {
+      // Only new accounts can apply; never promote an existing customer.
+      if (token) {
+        const {data:{user}} = await db.auth.getUser(token);
+        if (user) return reply({error:"Sign out before registering a separate admin account."},403);
+      }
+      const name = typeof body.full_name === "string" ? body.full_name.trim() : "";
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      const password = typeof body.password === "string" ? body.password : "";
+      if (name.length < 2 || name.length > 100 || email.length > 254 ||
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+          password.length < 12 || password.length > 128)
+        return reply({error:"Enter a valid name, email and a password of 12–128 characters."},400);
+      // Admin creation returns no session. The database trigger inserts the request
+      // and bans the account atomically before this call returns.
+      const {data,error} = await db.auth.admin.createUser({
+        email,password,email_confirm:true,user_metadata:{full_name:name},
+        app_metadata:{cineit_admin_application:true}
+      });
+      if (error || !data?.user) return reply({error:"Could not register. Use a new email address or contact the reviewer."},400);
+      const {data:created,error:requestError} = await db.from("admin_requests").select("*").eq("user_id",data.user.id).maybeSingle();
+      if (requestError || !created) return reply({error:"Registration could not be confirmed; contact the reviewer."},500);
+      application = created;
+    } else if (Object.hasOwn(body,"request_id")) {
+      if (!token) return reply({error:"Sign in first"},401);
+      const {data:{user},error:authError} = await db.auth.getUser(token);
+      if (authError || !user?.email_confirmed_at) return reply({error:"Verified account required"},401);
       if (typeof body.request_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.request_id)) return reply({error:"Invalid request ID"},400);
       const viewer = createClient(url,Deno.env.get("SUPABASE_ANON_KEY")!,{
         auth:{persistSession:false,autoRefreshToken:false},
@@ -37,9 +60,7 @@ Deno.serve(async (req) => {
       if(error || !data) return reply({error:"Application not found"},404);
       application = data;
     } else {
-      const {data:result,error} = await db.rpc("create_admin_request",{applicant:user.id});
-      application = Array.isArray(result) ? result[0] : result;
-      if (error || !application) return reply({error:"Could not create request. Check your account status."},400);
+      return reply({error:"Existing customer accounts cannot request admin access. Use the separate admin registration page."},403);
     }
     if (application.status !== "pending" || application.notification_status === "sent")
       return reply({status:application.status,notification:application.notification_status});
@@ -83,3 +104,4 @@ Deno.serve(async (req) => {
     return reply({status:"pending",notification:saveError?"waiting":delivered?"sent":"failed"});
   } catch { return reply({error:"Request service unavailable. Try again later."},500); }
 });
+

@@ -13,35 +13,74 @@ $("themeToggle").onclick = () => {
   currentTheme = currentTheme === "dark" ? "light" : "dark";
   localStorage.setItem("cineit-theme",currentTheme); applyTheme();
 };
-let user, page = 0;
+let page = 0;
 const pageSize = 20;
-function state(row) {
-  $("apply").disabled = false;
-  show("apply", !row || row.status === "pending" && row.notification_status !== "sent");
-  $("apply").textContent = row ? "Retry verification email" : "Request admin access";
-  $("request-state").textContent = !row ? "No application submitted." :
-    row.status === "rejected" ? "Your application was rejected." :
-    row.status === "approved" ? "Your application was approved. Open the admin dashboard." :
-    row.notification_status === "sent" ? "Pending review. Verification email sent." :
-    "Pending review. Email delivery is not confirmed; you may retry.";
-  if (row?.status === "approved") show("dashboard");
+function authTab(register) {
+  show("admin-login", !register); show("admin-register", register);
+  $("login-tab").setAttribute("aria-pressed", String(!register));
+  $("register-tab").setAttribute("aria-pressed", String(register));
 }
-async function ownRequest() {
-  const {data,error} = await db.from("admin_requests").select("status,notification_status").eq("user_id",user.id).maybeSingle();
-  if (error) throw error;
-  state(data);
+$("login-tab").onclick = () => authTab(false);
+$("register-tab").onclick = () => authTab(true);
+function signedOut(text) {
+  show("admin-auth"); show("portal-signout", false);
+  show("reviewer", false); show("dashboard", false);
+  message(text); authTab(false);
 }
-$("apply").onclick = async () => {
-  $("apply").disabled = true;
-  $("request-state").textContent = "Submitting request…";
+$("portal-signout").onclick = async () => {
+  const {error} = await db.auth.signOut({scope:"local"});
+  if (error) { message("Unable to sign out. Please try again."); return; }
+  signedOut("Sign in with an approved CineIT administrator account.");
+};
+$("admin-login").onsubmit = async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true; message("Checking admin credentials…");
+  let isolated, transferred = false;
   try {
-    const {data,error} = await db.functions.invoke("admin-request",{body:{}});
+    isolated = window.cineitCreateIsolatedAuth();
+    const {data,error} = await isolated.auth.signInWithPassword({
+      email:$("admin-email").value.trim(),password:$("admin-password").value
+    });
     if (error) throw error;
-    await ownRequest();
-    if (data.notification === "unconfigured") $("request-state").textContent = "Application saved. The verification email service is not configured yet.";
-    if (data.notification === "waiting") $("request-state").textContent = "Application saved. Email delivery is pending; retry in two minutes.";
-  } catch { $("request-state").textContent = "Could not confirm submission. Refresh or retry."; }
-  finally { $("apply").disabled = false; }
+    const {data:allowed,error:gateError} = await isolated.rpc("account_access_allowed");
+    const {data:member,error:memberError} = await isolated.from("admin_members").select("user_id").eq("user_id",data.user.id).maybeSingle();
+    if (gateError || memberError || allowed !== true || !member) {
+      message("Access denied. Only approved admin accounts may sign in here.");
+      return;
+    }
+    const {error:sessionError} = await db.auth.setSession({
+      access_token:data.session.access_token,refresh_token:data.session.refresh_token
+    });
+    if (sessionError) throw sessionError;
+    transferred = true;
+    await init();
+  } catch (error) {
+    message(error.code === "user_banned" || /user is banned/i.test(error.message || "")
+      ? "Your admin account is blocked until the designated reviewer approves it."
+      : "Admin sign-in failed. Check your credentials and approval status.");
+  } finally {
+    if (isolated && !transferred) try { await isolated.auth.signOut({scope:"local"}); } catch {}
+    $("admin-password").value = ""; button.disabled = false;
+  }
+};
+$("admin-register").onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true; message("Submitting admin application…");
+  try {
+    const {data,error} = await db.functions.invoke("admin-request",{body:{
+      action:"register",full_name:$("register-name").value.trim(),
+      email:$("register-email").value.trim(),password:$("register-password").value
+    }});
+    if (error || data?.status !== "pending") throw new Error("Registration not confirmed");
+    form.reset();
+    signedOut("Admin application submitted. You cannot sign in until the designated reviewer approves it." +
+      (data.notification === "sent" ? " The verification email was accepted for delivery." : " The reviewer can retry the verification email if needed."));
+  } catch {
+    message("Unable to confirm registration. Use a new email address or contact the designated reviewer.");
+  } finally { $("register-password").value = ""; button.disabled = false; }
 };
 function cell(row,value) { const td = document.createElement("td"); td.textContent = value; row.append(td); return td; }
 async function loadReviews() {
@@ -102,19 +141,37 @@ $("next").onclick = () => {page++; loadReviews();};
 async function init() {
   try {
     const {data,error} = await db.auth.getUser();
-    if (error || !data?.user) {message("Sign in with your CineIT account to continue."); show("signin"); return;}
-    user = data.user;
-    if (!user.email_confirmed_at) { message("Finish creating your account before applying."); return; }
-    const {data:reviewer,error:reviewerError} = await db.rpc("is_admin_reviewer");
-    if (reviewerError) throw reviewerError;
-    if (reviewer) {
-      message("Designated reviewer • " + user.email);
-      show("dashboard"); show("reviewer"); await loadReviews(); return;
+    if (error || !data?.user) {
+      signedOut("Sign in with an approved CineIT administrator account.");
+      return;
+    }
+    const user = data.user;
+    const {data:allowed,error:accessError} = await db.rpc("account_access_allowed");
+    if (accessError) throw accessError;
+    if (allowed !== true) {
+      await db.auth.signOut({scope:"local"});
+      signedOut("This account cannot sign in until admin approval. If approved, sign in again.");
+      return;
     }
     const {data:member,error:memberError} = await db.from("admin_members").select("user_id").eq("user_id",user.id).maybeSingle();
-    if(memberError) throw memberError;
-    if(member) {message("You already have admin access."); show("dashboard"); return;}
-    message("Signed in as " + user.email); await ownRequest(); show("applicant");
+    if (memberError) throw memberError;
+    show("admin-auth", false); show("portal-signout");
+    if (!member) {
+      show("reviewer",false); show("dashboard",false);
+      message("Customer accounts cannot access the admin portal. Sign out to use a separate administrator account.");
+      return;
+    }
+    const {data:reviewer,error:reviewerError} = await db.rpc("is_admin_reviewer");
+    if (reviewerError) throw reviewerError;
+    show("dashboard");
+    $("portal-signout").textContent = "Sign out";
+    if (reviewer) {
+      message("Designated reviewer • " + user.email);
+      show("reviewer"); await loadReviews();
+    } else {
+      message("Signed in with your approved admin account.");
+      show("reviewer",false);
+    }
   } catch { message("Unable to check access. Please reload and try again."); }
 }
 init();
