@@ -43,6 +43,7 @@
         <span class="topbar-dot"></span>
         <a href="#now-showing">FILMS</a>
         <span class="topbar-dot" id="loginNavSeparator"></span>
+        <a id="cartNavLink" href="booking/cart.html" hidden style="display:none">MY CART</a>
         <a id="loginNavLink" href="./log-in/log-in.html">LOG IN / SIGN UP</a>
 
             <button type="button" id="themeToggle" class="theme-toggle">
@@ -427,7 +428,28 @@
     <!-- Homepage JavaScript -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
+    <script src="booking/cart.js"></script>
     <script src="index.js"></script>
+    <script>
+    (() => {
+        const link = document.getElementById("cartNavLink");
+        let revision = 0;
+        async function refresh() {
+            const current = ++revision;
+            link.hidden = true; link.style.display = "none";
+            try {
+                const user = await cineitCart.customer();
+                if (!user || current !== revision) return;
+                link.textContent = "MY CART (" + cineitCart.read(user).length + ")";
+                link.hidden = false; link.style.display = "";
+            } catch (_) {}
+        }
+        refresh();
+        window.cineitSupabase?.auth.onAuthStateChange(() => { ++revision; link.hidden = true; link.style.display = "none"; setTimeout(refresh,0); });
+        window.addEventListener("pageshow",refresh);
+        window.addEventListener("storage",refresh);
+    })();
+    </script>
 
 </body>
 </html>
