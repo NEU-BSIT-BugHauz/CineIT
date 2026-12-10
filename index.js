@@ -60,6 +60,10 @@ function updateAccountUI(session) {
     if (element) element.style.display = session?.user ? "none" : "";
   }
   const adminLink = document.getElementById("adminDashboardLink");
+  const edit = document.getElementById("editProfileButton");
+  const form = document.getElementById("customerProfileForm");
+  if(edit){edit.hidden=true;edit.style.display="none";}
+  if(form)form.hidden=true;
   if (adminLink) { adminLink.hidden = true; adminLink.style.display = "none"; }
   if (!signedOutPanel || !signedInPanel) return;
   const user = session?.user;
@@ -86,6 +90,7 @@ function updateAccountUI(session) {
       try {
         const { data, error } = await supabaseClient.from("admin_members")
           .select("user_id").eq("user_id", user.id).maybeSingle();
+        if (revision === accountRevision && !error && !data && !user.is_anonymous && edit) { edit.hidden=false;edit.style.display="block"; }
         if (revision === accountRevision && !error && data) {
           adminLink.hidden = false;
           adminLink.style.display = "block";
@@ -135,3 +140,45 @@ if (supabaseClient) {
 } else if (homeAuthMessage) {
   homeAuthMessage.textContent = "Authentication configuration could not be loaded.";
 }
+
+const profileForm=document.getElementById("customerProfileForm");
+const profileStatus=document.getElementById("profileStatus");
+let profileOwner=null;
+async function verifiedCustomer(){
+ const {data,error}=await supabaseClient.auth.getUser();
+ if(error||!data?.user||data.user.is_anonymous)throw Error("Customer sign-in required.");
+ const user=data.user;
+ const gate=await supabaseClient.rpc("account_access_allowed");
+ const admin=await supabaseClient.from("admin_members").select("user_id").eq("user_id",user.id).maybeSingle();
+ if(gate.error||gate.data!==true||admin.error||admin.data)throw Error("Customer access required.");
+ return user;
+}
+document.getElementById("editProfileButton")?.addEventListener("click",async()=>{
+ try{
+ const revision=accountRevision;
+ const user=await verifiedCustomer();
+ const {data,error}=await supabaseClient.from("profiles").select("full_name").eq("id",user.id).single();
+ if(error)throw error;
+ if(revision!==accountRevision)return;
+ profileOwner=user.id;
+ document.getElementById("profileName").value=data.full_name||"";
+ document.getElementById("profileEmail").textContent=user.email||"";
+ profileStatus.textContent="";
+ profileForm.hidden=false;
+ }catch{if(homeAuthMessage)homeAuthMessage.textContent="Unable to open customer profile.";}
+});
+profileForm?.addEventListener("submit",async e=>{
+ e.preventDefault();
+ const button=profileForm.querySelector("button");
+ button.disabled=true;
+ try{
+ const user=await verifiedCustomer();
+ if(user.id!==profileOwner)throw Error("Account changed.");
+ const name=document.getElementById("profileName").value.trim();
+ if(name.length<2||name.length>100)throw Error("Invalid name.");
+ const {data,error}=await supabaseClient.from("profiles").update({full_name:name}).eq("id",user.id).select("full_name").single();
+ if(error)throw error;
+ if(profileOwner===user.id&&!profileForm.hidden){welcomeUser.textContent="Welcome, "+data.full_name+"!";profileStatus.textContent="Profile saved.";}
+ }catch{profileStatus.textContent="Unable to save profile. Please try again.";}
+ finally{button.disabled=false;}
+});
