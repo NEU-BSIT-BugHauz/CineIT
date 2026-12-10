@@ -55,6 +55,10 @@ let accountRevision = 0;
 let accessRevision = 0;
 function updateAccountUI(session) {
   const revision = ++accountRevision;
+  for (const id of ["loginNavLink", "loginNavSeparator"]) {
+    const element = document.getElementById(id);
+    if (element) element.style.display = session?.user ? "none" : "";
+  }
   const adminLink = document.getElementById("adminDashboardLink");
   if (adminLink) { adminLink.hidden = true; adminLink.style.display = "none"; }
   if (!signedOutPanel || !signedInPanel) return;
