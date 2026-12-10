@@ -6,7 +6,7 @@ const PAGE_SIZE = 25;
 let tab = "bookings", page = 0, generation = 0, authorized = false;
 let search = "", field = "movie_title";
 const settings = {
-  bookings: { table: "demo_bookings", fields: "id,created_at,movie_title,cinema,format,screening_date,showtime,seats,payment_method,total_amount,profiles(full_name,email)", options: [["movie_title","Movie"],["cinema","Cinema"],["payment_method","Payment method"]], headers: ["Reference","Movie / cinema","Screening","Seats","Account","Demo total","Payment method","Created"] },
+  bookings: { table: "demo_bookings", fields: "id,created_at,movie_title,cinema,format,screening_date,showtime,seats,payment_method,total_amount,account_type,profiles(full_name,email)", options: [["movie_title","Movie"],["cinema","Cinema"],["payment_method","Payment method"],["account_type","Account type"]], headers: ["Reference","Movie / cinema","Screening","Seats","Account type","Account","Demo total","Payment method","Created"] },
   customers: { table: "profiles", fields: "id,full_name,email,created_at", options: [["full_name","Name"],["email","Email"]], headers: ["Name","Email","Joined"] }
 };
 const money = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
@@ -73,7 +73,7 @@ async function loadRows() {
     const row = document.createElement("tr");
     if (isBooking) {
       const profile = record.profiles;
-      ["CINE-"+record.id.toUpperCase(), record.movie_title+" / "+record.cinema+" / "+record.format, record.screening_date+" • "+record.showtime, record.seats.join(", "), profile ? profile.full_name+" ("+profile.email+")" : "Account unavailable",money.format(record.total_amount),record.payment_method+" (demo)",dateLabel(record.created_at)].forEach(v => cell(row,v));
+      ["CINE-"+record.id.toUpperCase(), record.movie_title+" / "+record.cinema+" / "+record.format, record.screening_date+" • "+record.showtime, record.seats.join(", "), record.account_type, record.account_type === "Guest" ? "Guest" : profile ? profile.full_name+" ("+profile.email+")" : "Account unavailable",money.format(record.total_amount),record.payment_method+" (demo)",dateLabel(record.created_at)].forEach(v => cell(row,v));
     } else [record.full_name,record.email,dateLabel(record.created_at)].forEach(v => cell(row,v));
     $("record-body").append(row);
   }

@@ -434,6 +434,10 @@
                     if (saved.error) throw saved.error;
                     confirmedTotal = saved.data.total_amount;
                     stored = true;
+                } else {
+                    const saved = await client.from("demo_bookings").insert({id,user_id:null,movie_title:booking.movieTitle,cinema:booking.cinema,format:booking.format,screening_date:booking.date,showtime:booking.time,seats:booking.seats,snacks:(booking.snacks||[]).map(({id,qty})=>({id,qty})),payment_method:selectedMethod});
+                    if(saved.error) throw saved.error;
+                    stored = true;
                 }
             } catch (error) {
                 errorBox.textContent = "Unable to save your demo booking. Check your connection and booking details, then try again.";
