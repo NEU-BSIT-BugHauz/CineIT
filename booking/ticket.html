@@ -346,6 +346,8 @@
         <!-- Bottom Action Buttons -->
         <div class="ticket-actions">
             <button type="button" class="secondary-btn" onclick="window.print()">Print / Save PDF Ticket</button>
+            <a class="secondary-btn" href="bulk-tickets.html" id="bulk-ticket-return" hidden>Back to all tickets</a>
+            <script>try { const current=JSON.parse(sessionStorage.getItem("cineit_ticket")||"null"); const all=JSON.parse(sessionStorage.getItem("cineit_bulk_tickets")||"[]"); if(current && Array.isArray(all) && all.some(t=>t.bookingId===current.bookingId)) document.getElementById("bulk-ticket-return").hidden=false; } catch {}</script>
             <button type="button" class="secondary-btn" id="email-ticket-btn">Email Ticket</button>
             <a href="../index.html" class="primary" style="margin-top: 0; text-decoration: none; display: inline-flex; align-items: center;">Book Another Movie &rarr;</a>
         </div>
