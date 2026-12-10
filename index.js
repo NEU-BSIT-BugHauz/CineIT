@@ -61,7 +61,22 @@ function updateAccountUI(session) {
   signedOutPanel.hidden = Boolean(user);
   signedInPanel.hidden = !user;
   if (user) {
+    // The stored profile is authoritative for display; admin membership is checked separately.
+    const metadataName = typeof user.user_metadata?.full_name === "string"
+      ? user.user_metadata.full_name.trim() : "";
+    if (welcomeUser) welcomeUser.textContent = `Welcome, ${metadataName || "CineIT member"}!`;
     // Defer database requests outside Supabase's auth-state callback.
+    if (welcomeUser && supabaseClient) setTimeout(async () => {
+      if (revision !== accountRevision) return;
+      try {
+        const { data, error } = await supabaseClient.from("profiles")
+          .select("full_name").eq("id", user.id).maybeSingle();
+        const profileName = typeof data?.full_name === "string" ? data.full_name.trim() : "";
+        if (revision === accountRevision && !error && profileName) {
+          welcomeUser.textContent = `Welcome, ${profileName}!`;
+        }
+      } catch (_) { /* Retain the name or generic greeting if the profile lookup fails. */ }
+    }, 0);
     if (adminLink && supabaseClient) setTimeout(async () => {
       try {
         const { data, error } = await supabaseClient.from("admin_members")
@@ -72,11 +87,10 @@ function updateAccountUI(session) {
         }
       } catch (_) { /* A failed access check must not reveal the link. */ }
     }, 0);
-    const name = user.user_metadata?.full_name || user.email || "CineIT member";
-    if (welcomeUser) welcomeUser.textContent = `Welcome, ${name}!`;
     if (accountTitle) accountTitle.textContent = "You're signed in";
     if (accountDescription) accountDescription.textContent = "Your CineIT account is ready.";
   } else {
+    if (welcomeUser) welcomeUser.textContent = "";
     if (accountTitle) accountTitle.textContent = "Account Access";
     if (accountDescription) accountDescription.textContent = "Sign in or create an account to manage your CineIT experience.";
   }
