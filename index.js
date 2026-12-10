@@ -64,6 +64,7 @@ function updateAccountUI(session) {
   const form = document.getElementById("customerProfileForm");
   if(edit){edit.hidden=true;edit.style.display="none";}
   if(form)form.hidden=true;
+  const passwordForm=document.getElementById('customerPasswordForm');if(passwordForm){passwordForm.hidden=true;passwordForm.reset();}
   if (adminLink) { adminLink.hidden = true; adminLink.style.display = "none"; }
   if (!signedOutPanel || !signedInPanel) return;
   const user = session?.user;
@@ -162,7 +163,8 @@ document.getElementById("editProfileButton")?.addEventListener("click",async()=>
  if(revision!==accountRevision)return;
  profileOwner=user.id;
  document.getElementById("profileName").value=data.full_name||"";
- document.getElementById("profileEmail").textContent=user.email||"";
+ document.getElementById("profileEmail").value=user.email||"";
+ document.getElementById("customerPasswordForm").hidden=false;
  profileStatus.textContent="";
  profileForm.hidden=false;
  }catch{if(homeAuthMessage)homeAuthMessage.textContent="Unable to open customer profile.";}
@@ -178,7 +180,29 @@ profileForm?.addEventListener("submit",async e=>{
  if(name.length<2||name.length>100)throw Error("Invalid name.");
  const {data,error}=await supabaseClient.from("profiles").update({full_name:name}).eq("id",user.id).select("full_name").single();
  if(error)throw error;
- if(profileOwner===user.id&&!profileForm.hidden){welcomeUser.textContent="Welcome, "+data.full_name+"!";profileStatus.textContent="Profile saved.";}
+ const email=document.getElementById("profileEmail").value.trim();
+ if(email.toLowerCase()!==user.email.toLowerCase()){
+ const change=await supabaseClient.auth.updateUser({email},{emailRedirectTo:new URL("index.html",location.href).href});
+ if(change.error){homeAuthMessage.textContent="Name saved, but email change failed.";return;}
+ homeAuthMessage.textContent="Name saved. Follow the email confirmation instructions to finish changing your email.";
+ }else if(!profileForm.hidden){welcomeUser.textContent="Welcome, "+data.full_name+"!";profileStatus.textContent="Profile saved.";}
  }catch{profileStatus.textContent="Unable to save profile. Please try again.";}
  finally{button.disabled=false;}
+});
+
+document.getElementById("customerPasswordForm")?.addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector("button"),status=document.getElementById("passwordStatus");
+ const current=document.getElementById("currentPassword").value,next=document.getElementById("newPassword").value,confirm=document.getElementById("confirmPassword").value;
+ if(next!==confirm||next.length<8||next===current){status.textContent="Use a different password of at least 8 characters and confirm it.";return;}
+ button.disabled=true;
+ try{
+ const user=await verifiedCustomer();if(user.id!==profileOwner)throw Error("Account changed.");
+ const result=await supabaseClient.auth.signInWithPassword({email:user.email,password:current});
+ if(result.error||result.data.user?.id!==user.id){status.textContent="Current password is incorrect or verification failed.";return;}
+ const checked=await verifiedCustomer();if(checked.id!==user.id)throw Error("Account changed.");
+ const changed=await supabaseClient.auth.updateUser({password:next,current_password:current});
+ if(changed.error)throw changed.error;
+ homeAuthMessage.textContent="Password changed successfully.";
+ }catch{homeAuthMessage.textContent="Unable to change password. Please try again.";}
+ finally{form.reset();button.disabled=false;}
 });
